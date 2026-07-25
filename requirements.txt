@@ -7,3 +7,6 @@ python-multipart==0.0.9
 google-api-python-client==2.146.0
 google-auth==2.34.0
 websockets==13.1
+requests==2.32.3
+# Optional, only needed for the NVIDIA TTS fallback (app/tts.py):
+# pip install nvidia-riva-client

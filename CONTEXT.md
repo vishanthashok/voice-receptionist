@@ -22,6 +22,14 @@ There are two ways to build a Twilio voice bot:
 - `app/llm.py` — two Groq calls per turn: `get_reply` (the conversational response) and `detect_booking_intent` (a separate structured-JSON extraction call asking "is there a complete booking here yet"). Kept as two calls instead of one function-calling call because Groq's tool-calling support varies by model; plain JSON mode is more reliable across model swaps.
 - `app/booking.py` — creates the Google Calendar event (only if `GOOGLE_SERVICE_ACCOUNT_JSON` + `GOOGLE_CALENDAR_ID` are set) and sends Twilio SMS confirmations to the customer, plus an urgent-alert SMS to `OWNER_CELL_NUMBER` if the LLM flagged the call urgent. The booked time slot is currently a naive "2 hours from now" placeholder (`create_booking`'s `start = datetime.utcnow() + timedelta(hours=2)`) — `preferred_time` from the caller is stored in the event description but not parsed into an actual datetime. Real datetime parsing (e.g. via `dateparser` or another LLM call) is the natural next improvement.
 - `app/stt.py` — optional/unused Deepgram streaming client, see design decision above.
+- `app/tts.py` — optional TTS upgrade, tried in order: ElevenLabs, then NVIDIA NIM voice models
+  (Riva-based, e.g. Magpie/FastPitch — the voice-model family alongside NVIDIA's Nemotron LLMs),
+  then `None`. `main.py`'s `_speak()` helper falls back to Twilio's built-in `<Say>` (Polly) if
+  `synthesize()` returns `None` — so the call always works even with zero TTS keys set. Generated
+  clips are cached in-memory and served once via `GET /tts/{clip_id}` so Twilio's `<Play>` can fetch
+  them (same single-instance caveat as `_conversations`). NVIDIA path needs `pip install
+  nvidia-riva-client` plus a function ID for your chosen model from build.nvidia.com — catalog-
+  specific, verify there if it stops resolving.
 
 ## Known limitations / things a future agent should know before "fixing"
 
@@ -30,6 +38,16 @@ There are two ways to build a Twilio voice bot:
 - `preferred_time` booking is not parsed to a real date — see `app/booking.py` note above.
 - No auth/rate-limiting on the webhooks. Fine since Twilio validates via signature in production usage, but this repo does NOT currently validate `X-Twilio-Signature` — add that (`twilio.request_validator.RequestValidator`) before treating this as production-hardened.
 - Conversation memory is per-process and in-memory; won't survive restarts or multi-instance deploys.
+
+## Using an external conversational agent (e.g. ElevenLabs Agents) instead of the built-in flow
+
+`POST /book` exists so an external voice agent (ElevenLabs Conversational AI, Vapi, etc.) can be
+the one talking to the caller — handling STT/LLM/TTS itself — and just hit this repo to actually
+execute a booking once it has collected details. Body: `{"name", "phone", "reason", "preferred_time", "urgent"}`.
+Protect it with `BOOKING_API_KEY` (sent as an `X-Api-Key` header) since it sends real SMS and writes
+real calendar events. In this mode `/voice` and `/respond` (the Twilio+Groq turn-based flow) aren't
+used — the external agent's own telephony integration (e.g. ElevenLabs' Twilio number import) is
+the caller-facing side instead.
 
 ## Extension points
 

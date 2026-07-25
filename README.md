@@ -15,7 +15,9 @@ Sell it as a service: point a business's call-forwarding (or a new number) at th
 | Booking calendar | [Google Calendar API](https://console.cloud.google.com/) | Free |
 | Hosting | [Render](https://render.com) free web service | Free (spins down when idle) |
 
-Optional advanced swap-ins (not required): Deepgram streaming STT + ElevenLabs streaming TTS, for a more natural real-time barge-in experience instead of Twilio's turn-based `<Gather>`. See `CONTEXT.md`.
+Optional voice upgrade (not required): set `ELEVENLABS_API_KEY` and/or `NVIDIA_API_KEY` + `NVIDIA_TTS_FUNCTION_ID` for higher-quality TTS. Tried in order — ElevenLabs, then NVIDIA NIM voice models — falling back to Twilio's built-in Polly `<Say>` if neither is set or both fail. See `CONTEXT.md` / `app/tts.py`.
+
+Also optional: Deepgram streaming STT, for a more natural real-time barge-in experience instead of Twilio's turn-based `<Gather>`. See `CONTEXT.md`.
 
 ## Quick start (local)
 
